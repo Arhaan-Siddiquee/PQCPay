@@ -207,7 +207,7 @@ export default function Lab({ inventory }: { inventory?: Inventory }) {
     <>
       <Heading
         title="Payment lab"
-        detail="Generate, sign and verify an ISO 20022 credit transfer."
+        detail="Generate, sign and verify an ISO 20022 credit transfer. Use synthetic data only."
       >
         <div className="steps">
           {[

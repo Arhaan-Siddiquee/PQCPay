@@ -1,0 +1,202 @@
+{
+  "run": "b12eb56d275cab5c75bfb7c3ef814475",
+  "rails": [
+    {
+      "name": "FedNow-Instant",
+      "current": "ECDSA-P256",
+      "targetTps": 1500,
+      "maxBytes": 8192,
+      "sla": 25,
+      "profile": "Instant retail payments",
+      "illustrative": true
+    },
+    {
+      "name": "Legacy-HSM-Auth",
+      "current": "RSA-2048/PSS",
+      "targetTps": 100,
+      "maxBytes": 4096,
+      "sla": 25,
+      "profile": "Size-constrained signing appliance",
+      "illustrative": true
+    },
+    {
+      "name": "SEPA-SCT-Inst",
+      "current": "Ed25519",
+      "targetTps": 2000,
+      "maxBytes": 12288,
+      "sla": 10,
+      "profile": "Instant credit transfer",
+      "illustrative": true
+    },
+    {
+      "name": "SWIFT-CBPR+",
+      "current": "RSA-2048/PSS",
+      "targetTps": 500,
+      "maxBytes": 10000,
+      "sla": 200,
+      "profile": "Cross-border credit transfer",
+      "illustrative": true
+    },
+    {
+      "name": "TARGET2-RTGS",
+      "current": "RSA-2048/PSS",
+      "targetTps": 300,
+      "maxBytes": 16384,
+      "sla": 50,
+      "profile": "High-value settlement",
+      "illustrative": true
+    }
+  ],
+  "results": [
+    {
+      "rail": "FedNow-Instant",
+      "mode": "Classical",
+      "algorithm": "ECDSA-P256",
+      "status": "WARN",
+      "note": "Increase measured capacity and repeat at the target rate.",
+      "p99": 0.387579,
+      "bytes": 2605,
+      "tps": 100.58100510732932
+    },
+    {
+      "rail": "FedNow-Instant",
+      "mode": "Hybrid",
+      "algorithm": "Ed25519+ML-DSA-65",
+      "status": "WARN",
+      "note": "Increase measured capacity and repeat at the target rate.",
+      "p99": 2.073217,
+      "bytes": 7122,
+      "tps": 100.57623254057735
+    },
+    {
+      "rail": "FedNow-Instant",
+      "mode": "PQC",
+      "algorithm": "ML-DSA-65",
+      "status": "WARN",
+      "note": "Increase measured capacity and repeat at the target rate.",
+      "p99": 1.28609,
+      "bytes": 6923,
+      "tps": 100.59703997422376
+    },
+    {
+      "rail": "Legacy-HSM-Auth",
+      "mode": "Classical",
+      "algorithm": "RSA-2048/PSS",
+      "status": "SLA_BREACH",
+      "note": "Reduce queueing and retest on dedicated signing workers.",
+      "p99": 97.295782,
+      "bytes": 2859,
+      "tps": 100.51535055764757
+    },
+    {
+      "rail": "Legacy-HSM-Auth",
+      "mode": "Hybrid",
+      "algorithm": "Ed25519+ML-DSA-65",
+      "status": "PAYLOAD_OVERFLOW",
+      "note": "Allow 3026 more bytes or negotiate detached signatures.",
+      "p99": 2.073217,
+      "bytes": 7122,
+      "tps": 100.57623254057735
+    },
+    {
+      "rail": "Legacy-HSM-Auth",
+      "mode": "PQC",
+      "algorithm": "ML-DSA-65",
+      "status": "PAYLOAD_OVERFLOW",
+      "note": "Allow 2827 more bytes or negotiate detached signatures.",
+      "p99": 1.28609,
+      "bytes": 6923,
+      "tps": 100.59703997422376
+    },
+    {
+      "rail": "SEPA-SCT-Inst",
+      "mode": "Classical",
+      "algorithm": "Ed25519",
+      "status": "WARN",
+      "note": "Increase measured capacity and repeat at the target rate.",
+      "p99": 0.302487,
+      "bytes": 2583,
+      "tps": 100.58848918390207
+    },
+    {
+      "rail": "SEPA-SCT-Inst",
+      "mode": "Hybrid",
+      "algorithm": "Ed25519+ML-DSA-65",
+      "status": "WARN",
+      "note": "Increase measured capacity and repeat at the target rate.",
+      "p99": 2.073217,
+      "bytes": 7122,
+      "tps": 100.57623254057735
+    },
+    {
+      "rail": "SEPA-SCT-Inst",
+      "mode": "PQC",
+      "algorithm": "ML-DSA-65",
+      "status": "WARN",
+      "note": "Increase measured capacity and repeat at the target rate.",
+      "p99": 1.28609,
+      "bytes": 6923,
+      "tps": 100.59703997422376
+    },
+    {
+      "rail": "SWIFT-CBPR+",
+      "mode": "Classical",
+      "algorithm": "RSA-2048/PSS",
+      "status": "WARN",
+      "note": "Retest for at least 1 second with 30 or more successes under the SLA.",
+      "p99": 97.295782,
+      "bytes": 2859,
+      "tps": 100.51535055764757
+    },
+    {
+      "rail": "SWIFT-CBPR+",
+      "mode": "Hybrid",
+      "algorithm": "Ed25519+ML-DSA-65",
+      "status": "WARN",
+      "note": "Increase measured capacity and repeat at the target rate.",
+      "p99": 2.073217,
+      "bytes": 7122,
+      "tps": 100.57623254057735
+    },
+    {
+      "rail": "SWIFT-CBPR+",
+      "mode": "PQC",
+      "algorithm": "ML-DSA-65",
+      "status": "WARN",
+      "note": "Increase measured capacity and repeat at the target rate.",
+      "p99": 1.28609,
+      "bytes": 6923,
+      "tps": 100.59703997422376
+    },
+    {
+      "rail": "TARGET2-RTGS",
+      "mode": "Classical",
+      "algorithm": "RSA-2048/PSS",
+      "status": "SLA_BREACH",
+      "note": "Reduce queueing and retest on dedicated signing workers.",
+      "p99": 97.295782,
+      "bytes": 2859,
+      "tps": 100.51535055764757
+    },
+    {
+      "rail": "TARGET2-RTGS",
+      "mode": "Hybrid",
+      "algorithm": "Ed25519+ML-DSA-65",
+      "status": "WARN",
+      "note": "Increase measured capacity and repeat at the target rate.",
+      "p99": 2.073217,
+      "bytes": 7122,
+      "tps": 100.57623254057735
+    },
+    {
+      "rail": "TARGET2-RTGS",
+      "mode": "PQC",
+      "algorithm": "ML-DSA-65",
+      "status": "WARN",
+      "note": "Increase measured capacity and repeat at the target rate.",
+      "p99": 1.28609,
+      "bytes": 6923,
+      "tps": 100.59703997422376
+    }
+  ]
+}

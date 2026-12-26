@@ -1,0 +1,16 @@
+run,rail,illustrative,current,target_tps,max_bytes,sla_ms,mode,algorithm,status,p99_ms,bytes,tps,remediation
+b12eb56d275cab5c75bfb7c3ef814475,FedNow-Instant,true,ECDSA-P256,1500,8192,25,Classical,ECDSA-P256,WARN,0.387579,2605,100.58100510732932,Increase measured capacity and repeat at the target rate.
+b12eb56d275cab5c75bfb7c3ef814475,FedNow-Instant,true,ECDSA-P256,1500,8192,25,Hybrid,Ed25519+ML-DSA-65,WARN,2.073217,7122,100.57623254057735,Increase measured capacity and repeat at the target rate.
+b12eb56d275cab5c75bfb7c3ef814475,FedNow-Instant,true,ECDSA-P256,1500,8192,25,PQC,ML-DSA-65,WARN,1.28609,6923,100.59703997422376,Increase measured capacity and repeat at the target rate.
+b12eb56d275cab5c75bfb7c3ef814475,Legacy-HSM-Auth,true,RSA-2048/PSS,100,4096,25,Classical,RSA-2048/PSS,SLA_BREACH,97.295782,2859,100.51535055764757,Reduce queueing and retest on dedicated signing workers.
+b12eb56d275cab5c75bfb7c3ef814475,Legacy-HSM-Auth,true,RSA-2048/PSS,100,4096,25,Hybrid,Ed25519+ML-DSA-65,PAYLOAD_OVERFLOW,2.073217,7122,100.57623254057735,Allow 3026 more bytes or negotiate detached signatures.
+b12eb56d275cab5c75bfb7c3ef814475,Legacy-HSM-Auth,true,RSA-2048/PSS,100,4096,25,PQC,ML-DSA-65,PAYLOAD_OVERFLOW,1.28609,6923,100.59703997422376,Allow 2827 more bytes or negotiate detached signatures.
+b12eb56d275cab5c75bfb7c3ef814475,SEPA-SCT-Inst,true,Ed25519,2000,12288,10,Classical,Ed25519,WARN,0.302487,2583,100.58848918390207,Increase measured capacity and repeat at the target rate.
+b12eb56d275cab5c75bfb7c3ef814475,SEPA-SCT-Inst,true,Ed25519,2000,12288,10,Hybrid,Ed25519+ML-DSA-65,WARN,2.073217,7122,100.57623254057735,Increase measured capacity and repeat at the target rate.
+b12eb56d275cab5c75bfb7c3ef814475,SEPA-SCT-Inst,true,Ed25519,2000,12288,10,PQC,ML-DSA-65,WARN,1.28609,6923,100.59703997422376,Increase measured capacity and repeat at the target rate.
+b12eb56d275cab5c75bfb7c3ef814475,SWIFT-CBPR+,true,RSA-2048/PSS,500,10000,200,Classical,RSA-2048/PSS,WARN,97.295782,2859,100.51535055764757,Retest for at least 1 second with 30 or more successes under the SLA.
+b12eb56d275cab5c75bfb7c3ef814475,SWIFT-CBPR+,true,RSA-2048/PSS,500,10000,200,Hybrid,Ed25519+ML-DSA-65,WARN,2.073217,7122,100.57623254057735,Increase measured capacity and repeat at the target rate.
+b12eb56d275cab5c75bfb7c3ef814475,SWIFT-CBPR+,true,RSA-2048/PSS,500,10000,200,PQC,ML-DSA-65,WARN,1.28609,6923,100.59703997422376,Increase measured capacity and repeat at the target rate.
+b12eb56d275cab5c75bfb7c3ef814475,TARGET2-RTGS,true,RSA-2048/PSS,300,16384,50,Classical,RSA-2048/PSS,SLA_BREACH,97.295782,2859,100.51535055764757,Reduce queueing and retest on dedicated signing workers.
+b12eb56d275cab5c75bfb7c3ef814475,TARGET2-RTGS,true,RSA-2048/PSS,300,16384,50,Hybrid,Ed25519+ML-DSA-65,WARN,2.073217,7122,100.57623254057735,Increase measured capacity and repeat at the target rate.
+b12eb56d275cab5c75bfb7c3ef814475,TARGET2-RTGS,true,RSA-2048/PSS,300,16384,50,PQC,ML-DSA-65,WARN,1.28609,6923,100.59703997422376,Increase measured capacity and repeat at the target rate.

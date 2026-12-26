@@ -1,5 +1,7 @@
 # PQCPay
 
+[Payment lab](https://pqcpay.vercel.app/) · [Benchmarks](https://pqcpay.vercel.app/#benchmarks) · [Readiness audit](https://pqcpay.vercel.app/#audit) · [Gateway health](https://pqcpay-api.onrender.com/api/v1/health)
+
 A payment lab for a practical migration question. What happens to a credit transfer's size and processing time when both Ed25519 and ML-DSA-65 have to verify?
 
 The browser sends synthetic transfers to a Go gateway. It validates each document against an embedded ISO 20022 schema, canonicalizes it and runs the selected cryptographic operation. A separate benchmark compares the work across nine configurations. The readiness audit applies the measurements to five illustrative rail profiles.
@@ -13,6 +15,16 @@ The browser sends synthetic transfers to a Go gateway. It validates each documen
 3. Inspect **Proof** for component key IDs, OIDs, the SHA-256 digest and both signatures. The inspector indents the XML for reading. Copy and download preserve the wire text.
 4. Choose ML-KEM-768 or X25519MLKEM768 to encrypt and decrypt a transfer. Switch between pacs and pain to exercise both profiles.
 5. Run **Benchmarks** and open **CBOM audit**. Reports are shared. Each successful run replaces the latest view and leaves earlier runs in PostgreSQL.
+
+## A measured run on Render
+
+On 26 December 2026 the Singapore free instance completed 160 operations per configuration at a target of 100 TPS with a 2,048-byte fixture. The hybrid signature was 3,373 bytes. With base64 encoding and the XML wrapper the message reached 7,122 bytes. A 4,096-byte legacy limit would reject that transfer even though the hybrid p99 was only 2.073 ms.
+
+Across all nine configurations the run recorded 1,440 successes, zero errors and zero queue drops. RSA-PSS p99 reached 97.296 ms. The sample audit returned 11 warnings, two latency breaches and two overflows. The offered rate was below most rail targets. A warning at that rate does not establish a capacity limit.
+
+[Benchmark JSON](reports/2026-12-26/benchmark.json) · [Benchmark CSV](reports/2026-12-26/benchmark.csv) · [Audit JSON](reports/2026-12-26/cbom.json) · [Audit CSV](reports/2026-12-26/cbom.csv)
+
+These exports capture run `b12eb56d275cab5c75bfb7c3ef814475` on [53ea442](https://github.com/Arhaan-Siddiquee/PQCPay/commit/53ea442aad161ba98bd19413c2d92105da9b2e1f). The live dashboard reads its own latest completed run from PostgreSQL.
 
 ## What is measured
 
@@ -72,6 +84,7 @@ All REST paths use `/api/v1`. POST bodies use JSON. A client can send a unique `
 
 - Local development uses Node 24 and PostgreSQL 17. With Docker available, set a disposable, URL-safe `POSTGRES_PASSWORD` in the shell and run `docker compose up --build`. In another terminal run `make web`. The development proxy forwards API calls to port 8080. Without Docker, set `DATABASE_URL`, run `make migrate`, then `make serve`.
 - `make test` runs Go tests, the race detector, vet, frontend tests and a production build. Set `TEST_DATABASE_URL` to a dedicated empty PostgreSQL database for the integration test. It creates tables and writes test rows.
+- For an opt-in test of the deployed HTTPS endpoints, set `PQCPAY_TEST_API` and `PQCPAY_TEST_WEB` to the two origins, then run `go test -count=1 ./integration`. This issues synthetic requests, including two expected invalid signature checks, and leaves the current benchmark intact.
 - Render builds the root Dockerfile and runs `pqcpay serve` as a non-root user. Production requires `DATABASE_URL` with verified TLS, `KEY_BUNDLE` and an exact HTTPS `WEB_ORIGIN`. Apply migrations as the owner before starting the gateway. The application uses a separate runtime role and a six-connection pgx pool. Neon stores reports, audit results, request metadata and idempotency hashes. Payment XML, account values and signing secrets are excluded.
 - The Vercel build uses the repository root, installs under `web` and serves `web/dist`. Only the public Render origin goes in `VITE_API_BASE_URL`. Hash navigation preserves a single entry point.
 - Local keys are ephemeral. `bin/pqcpay keys -out /secure/path/lab.secret` creates a new mode-0600 file. Supply its contents through a protected Render environment variable. Running the command with the current bundle injected generates a new version and retains retired keys for verification and decryption. Add `-revoke` to invalidate all old versions. Protect the entire file as private key material. The Provider interface allows a hardware-backed implementation in the future.

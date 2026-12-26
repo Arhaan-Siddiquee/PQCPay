@@ -254,8 +254,12 @@ export default function Matrix() {
             <div className="meta">
               <Server />
               {data.cpu} · {data.os} · {data.cores} CPUs · {data.go} ·{" "}
-              {number(data.config.payload)} B ·{" "}
-              {new Date(data.started).toLocaleString()}
+              {number(data.config.payload)} B · {data.config.workers} workers ·{" "}
+              {data.config.requests} attempts max ·{" "}
+              {data.config.targetTps
+                ? data.config.targetTps + " target TPS"
+                : "unpaced"}{" "}
+              · {new Date(data.started).toLocaleString()}
             </div>
           </section>
           <section className="panel mt-5">
