@@ -30,6 +30,7 @@ type Repository interface {
 	Finish(context.Context, bench.Report, []cbom.Result) error
 	Fail(context.Context, string) error
 	Latest(context.Context) (*bench.Report, error)
+	ByID(context.Context, string) (*bench.Report, error)
 	Rails(context.Context) ([]cbom.Rail, error)
 }
 
@@ -169,7 +170,12 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, rpc http.Handler)
 	var err error
 	switch r.Method {
 	case "GET":
-		data, err = s.get(ctx, endpoint)
+		q := r.URL.Query()
+		if ids, ok := q["run"]; ok && (len(ids) != 1 || ids[0] == "") {
+			send(bad("provide one valid run ID"))
+			return
+		}
+		data, err = s.get(ctx, endpoint, q.Get("run"))
 	case "POST":
 		if !strings.EqualFold(strings.TrimSpace(strings.Split(r.Header.Get("Content-Type"), ";")[0]), "application/json") {
 			send(failure{415, "JSON body required"})
@@ -196,9 +202,49 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, rpc http.Handler)
 		}
 		switch endpoint {
 		case "benchmark/run":
-			var cfg bench.Config
-			if err = decode(&cfg); err == nil {
-				data, err = s.run(ctx, id, key, cfg)
+			var input struct {
+				bench.Config
+				XML    string `json:"xml"`
+				Source string `json:"source"`
+			}
+			if err = decode(&input); err == nil {
+				var work *bench.Workload
+				work, err = bench.Prepare(input.Config, input.XML, input.Source, true)
+				if err != nil {
+					err = bad(err.Error())
+				} else {
+					data, err = s.run(ctx, id, key, work)
+				}
+			}
+		case "cbom":
+			var input struct {
+				Run       string      `json:"run"`
+				Rails     []cbom.Rail `json:"rails"`
+				Inventory string      `json:"inventory"`
+			}
+			if err = decode(&input); err == nil {
+				if input.Run == "" {
+					err = bad("select a completed run")
+					break
+				}
+				if input.Inventory != "" {
+					if input.Rails != nil {
+						err = bad("provide rails or inventory, not both")
+						break
+					}
+					input.Rails, err = cbom.Parse([]byte(input.Inventory))
+				} else {
+					err = cbom.Validate(input.Rails)
+				}
+				if err != nil {
+					err = bad(err.Error())
+					break
+				}
+				var report *bench.Report
+				report, err = s.report(ctx, input.Run)
+				if err == nil {
+					data = cbom.Compare(input.Rails, report)
+				}
 			}
 		case "payment/generate":
 			var input iso.Payment
@@ -249,7 +295,29 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, rpc http.Handler)
 		s.failures.Add(1)
 	}
 }
-func (s *Server) get(ctx context.Context, op string) (any, error) {
+
+var runID = regexp.MustCompile("^[a-f0-9]{32}$")
+
+func (s *Server) report(ctx context.Context, id string) (*bench.Report, error) {
+	var r *bench.Report
+	var err error
+	if id == "" {
+		r, err = s.db.Latest(ctx)
+	} else {
+		if !runID.MatchString(id) {
+			return nil, bad("invalid benchmark ID")
+		}
+		r, err = s.db.ByID(ctx, id)
+		if err == nil && r == nil {
+			return nil, failure{404, "completed run not found"}
+		}
+	}
+	if r != nil && r.Source == "" {
+		r.Source = "generated"
+	}
+	return r, err
+}
+func (s *Server) get(ctx context.Context, op, run string) (any, error) {
 	switch op {
 	case "health":
 		if err := s.db.Ping(ctx); err != nil {
@@ -261,13 +329,13 @@ func (s *Server) get(ctx context.Context, op string) (any, error) {
 	case "algorithms":
 		return map[string]any{"signing": c.Signers, "kem": []string{c.MLK, c.XMK}, "keys": s.engine.Registry(), "precision": iso.Precision}, nil
 	case "benchmark/results":
-		return s.db.Latest(ctx)
+		return s.report(ctx, run)
 	case "cbom":
 		rails, err := s.db.Rails(ctx)
 		if err != nil {
 			return nil, err
 		}
-		r, err := s.db.Latest(ctx)
+		r, err := s.report(ctx, run)
 		if err != nil {
 			return nil, err
 		}
@@ -275,10 +343,8 @@ func (s *Server) get(ctx context.Context, op string) (any, error) {
 	}
 	return nil, failure{404, "unknown route"}
 }
-func (s *Server) run(ctx context.Context, id, key string, cfg bench.Config) (any, error) {
-	if err := cfg.Validate(true); err != nil {
-		return nil, bad(err.Error())
-	}
+func (s *Server) run(ctx context.Context, id, key string, work *bench.Workload) (any, error) {
+	cfg := work.Config()
 	if !s.running.CompareAndSwap(false, true) {
 		return nil, failure{429, "benchmark already running"}
 	}
@@ -290,7 +356,7 @@ func (s *Server) run(ctx context.Context, id, key string, cfg bench.Config) (any
 	if err = s.db.Begin(ctx, id, key, cfg); err != nil {
 		return nil, err
 	}
-	r, err := bench.Run(ctx, id, cfg)
+	r, err := work.Run(ctx, id)
 	if err == nil {
 		err = s.db.Finish(ctx, r, cbom.Compare(rails, &r).Results)
 	}

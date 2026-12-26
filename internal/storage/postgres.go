@@ -134,14 +134,22 @@ func (d *DB) Finish(ctx context.Context, r bench.Report, results []cbom.Result) 
 }
 func (d *DB) Latest(ctx context.Context) (*bench.Report, error) {
 	var r bench.Report
-	err := d.pool.QueryRow(ctx, "SELECT report FROM benchmark_runs WHERE status='complete' ORDER BY finished_at DESC LIMIT 1").Scan(&r)
+	err := d.pool.QueryRow(ctx, "SELECT report FROM benchmark_runs WHERE status='complete' AND report->>'source' IN ('file','xml','lab') ORDER BY finished_at DESC LIMIT 1").Scan(&r)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	return &r, err
+}
+func (d *DB) ByID(ctx context.Context, id string) (*bench.Report, error) {
+	var r bench.Report
+	err := d.pool.QueryRow(ctx, "SELECT report FROM benchmark_runs WHERE status='complete' AND id=$1", id).Scan(&r)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
 	return &r, err
 }
 func (d *DB) Rails(ctx context.Context) ([]cbom.Rail, error) {
-	rows, err := d.pool.Query(ctx, "SELECT name,current_algorithm,target_tps,max_bytes,sla_ms,profile,illustrative FROM cbom_rails ORDER BY name")
+	rows, err := d.pool.Query(ctx, "SELECT name,current_algorithm,target_tps,max_bytes,sla_ms,profile,illustrative FROM cbom_rails WHERE illustrative=false ORDER BY name")
 	if err != nil {
 		return nil, err
 	}

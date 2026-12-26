@@ -91,6 +91,9 @@ export type Metric = {
   allocatedBytes: number;
 };
 export type Report = {
+  source: string;
+  format: string;
+  canonicalBytes: number;
   id: string;
   started: string;
   os: string;
@@ -111,6 +114,10 @@ export type Rail = {
   illustrative: boolean;
 };
 export type Result = {
+  success: number;
+  failed: number;
+  drops: number;
+  windowMs: number;
   rail: string;
   mode: string;
   algorithm: string;
@@ -120,4 +127,12 @@ export type Result = {
   bytes: number;
   tps: number;
 };
-export type Audit = { run: string; rails: Rail[]; results: Result[] };
+export type Audit = {
+  run: string;
+  source: string;
+  format: string;
+  config: Record<string, number>;
+  checks: Result[];
+  rails: Rail[];
+  results: Result[];
+};

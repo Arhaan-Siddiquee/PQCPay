@@ -122,11 +122,20 @@ func TestDeployedGateway(t *testing.T) {
 	var report *bench.Report
 	call("benchmark/results", nil, &report, 200)
 	var audit cbom.Audit
-	call("cbom", nil, &audit, 200)
-	if len(audit.Results) != 3*len(audit.Rails) || len(audit.Rails) == 0 {
+	path := "cbom"
+	if report != nil {
+		path += "?run=" + report.ID
+	}
+	call(path, nil, &audit, 200)
+	for _, rail := range audit.Rails {
+		if rail.Illustrative {
+			t.Fatal("unexpected illustrative profile")
+		}
+	}
+	if len(audit.Results) != 3*len(audit.Rails) {
 		t.Fatal("incomplete rail coverage")
 	}
-	if report != nil && (len(report.Metrics) != len(c.Algorithms) || audit.Run == "") {
+	if report != nil && (len(report.Metrics) != len(c.Algorithms) || audit.Run != report.ID || len(audit.Checks) != len(c.Algorithms)) {
 		t.Fatal("incomplete results")
 	}
 }

@@ -14,28 +14,19 @@ import {
   SlidersHorizontal,
   Timer,
   Server,
-  RefreshCw,
+  ArrowRight,
 } from "lucide-react";
-import { api, number, type Report, type Metric } from "../api/client";
-import { useData } from "../hooks/useData";
+import { bytes, number, type Report, type Metric } from "../api/client";
+import { useRuns, RunPicker, sourceName } from "../hooks/useRuns";
+import MessageInput from "../components/MessageInput";
 import { Heading, Notice, Exports, Spinner } from "../components/Common";
-const defaults: Record<string, number> = {
-  requests: 150,
-  workers: 2,
-  concurrency: 4,
-  queue: 32,
-  durationMs: 2000,
-  payload: 2048,
-  targetTps: 100,
-  sla: 25,
-};
 const controls: [string, string, number, number][] = [
   ["requests", "Requests", 1, 500],
   ["workers", "Workers", 1, 4],
   ["concurrency", "Concurrency", 1, 64],
   ["queue", "Queue", 1, 128],
   ["durationMs", "Limit (ms)", 1, 2500],
-  ["payload", "Payload (B)", 1200, 16384],
+
   ["targetTps", "Target TPS", 0, 100000],
 ];
 const graphs = [
@@ -79,119 +70,155 @@ function rows(report?: Report | null) {
   });
 }
 export default function Matrix() {
-  const { data, setData, error, setError, busy, load } = useData<Report | null>(
-    "benchmark/results",
-  );
-  const [config, update] = useState(defaults),
-    [running, run] = useState(false),
-    [graph, setGraph] = useState(0);
-  async function submit() {
-    run(true);
-    setError("");
-    try {
-      setData(await api<Report>("benchmark/run", config));
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      run(false);
-    }
-  }
+  const {
+    data,
+    config,
+    update,
+    running,
+    loading,
+    busy,
+    submit,
+    message,
+    error,
+    dirty,
+  } = useRuns();
+  const [graph, setGraph] = useState(0);
+  const show = data && !dirty && !running;
   return (
     <>
       <Heading
         title="Benchmark matrix"
-        detail="Measure nine cryptographic configurations on the gateway."
+        detail="Run nine cryptographic configurations on one validated ISO 20022 message."
       >
-        <Exports data={data} rows={rows(data)} name={"benchmark-" + data?.id} />
+        <RunPicker />
       </Heading>
-      <Notice error={error} retry={load} />
-      <form
-        className="panel"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void submit();
-        }}
-      >
-        <div className="bar">
-          <h2>
-            <SlidersHorizontal />
-            Run parameters
-          </h2>
-          <button
-            type="submit"
-            className="btn primary small"
-            disabled={running || busy}
-          >
-            {running ? <Spinner /> : <Play />}
-            {running ? "Measuring…" : "Run benchmark"}
-          </button>
-        </div>
-        <fieldset className="controls" disabled={running}>
-          {controls.map(([id, name, min, max]) => (
-            <label key={id}>
-              {name}
-              <input
-                value={String(config[id])}
-                type="number"
-                required
-                min={min}
-                max={max}
+      <Notice error={error} />
+      <div className="bench-setup">
+        <MessageInput />
+        <form
+          className="panel"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void submit();
+          }}
+        >
+          <div className="bar">
+            <h2>
+              <SlidersHorizontal />
+              Run parameters
+            </h2>
+            <button
+              type="submit"
+              className="btn primary small"
+              disabled={
+                busy || !message.text.trim() || bytes(message.text) > 65536
+              }
+            >
+              {running ? <Spinner /> : <Play />}
+              {running ? "Measuring…" : "Run benchmark"}
+            </button>
+          </div>
+          <fieldset className="controls" disabled={busy}>
+            {controls.map(([id, name, min, max]) => (
+              <label key={id}>
+                {name}
+                <input
+                  value={Number.isNaN(config[id]) ? "" : String(config[id])}
+                  type="number"
+                  required
+                  min={min}
+                  max={max}
+                  onChange={(e) =>
+                    update({ ...config, [id]: e.target.valueAsNumber })
+                  }
+                />
+              </label>
+            ))}
+            <label>
+              SLA (ms)
+              <select
+                value={config.sla}
                 onChange={(e) =>
-                  update({ ...config, [id]: Number(e.target.value) })
+                  update({ ...config, sla: Number(e.target.value) })
+                }
+              >
+                {[10, 25, 50, 200].map((v) => (
+                  <option key={v}>{v}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Byte limit
+              <input
+                type="number"
+                placeholder="Optional"
+                aria-label="Output byte limit"
+                min={1}
+                max={1073741824}
+                value={config.maxBytes || ""}
+                onChange={(e) =>
+                  update({ ...config, maxBytes: Number(e.target.value) })
                 }
               />
             </label>
-          ))}
-          <label>
-            SLA (ms)
-            <select
-              value={config.sla}
-              onChange={(e) =>
-                update({ ...config, sla: Number(e.target.value) })
-              }
-            >
-              {[10, 25, 50, 200].map((v) => (
-                <option key={v}>{v}</option>
-              ))}
-            </select>
-          </label>
-        </fieldset>
-        <p className="help">
-          Limits apply per algorithm. Set target TPS to 0 for unpaced requests.
-          Results are shared across this public lab.
-        </p>
-      </form>
+          </fieldset>
+          <p className="help">
+            Limits apply per algorithm. Set TPS to 0 for unpaced requests. The
+            optional byte limit applies to signed or encrypted output.
+          </p>
+        </form>
+      </div>
       {running && (
         <div className="working">
           <Spinner />
           Running the matrix. This can take up to 45 seconds.
         </div>
       )}
-      {!data ? (
+      {!show || !data ? (
         <div className="panel empty mt-5">
           {busy ? <Spinner /> : <ChartColumn />}
-          {busy
-            ? "Checking for measurements"
-            : error
-              ? "Results unavailable"
-              : "No completed run yet. Run a benchmark to populate the charts."}
+          {running
+            ? "Measuring on the gateway"
+            : loading
+              ? "Loading your measurements"
+              : error
+                ? "Results unavailable"
+                : message.text
+                  ? "Ready to measure this message. Run the benchmark to see results."
+                  : "Select a payment message to start a new run."}
         </div>
       ) : (
         <>
-          <section className="panel mt-5">
+          <div className="run-summary">
+            <div>
+              <b>
+                {sourceName(data.source)} · {data.format}
+              </b>
+              <p>
+                {number(data.config.payload)} B submitted ·{" "}
+                {number(data.canonicalBytes)} B canonical ·{" "}
+                {data.metrics.reduce((v, m) => v + m.success, 0)} successful
+                operations
+              </p>
+            </div>
+            <div className="run-tools">
+              <Exports
+                data={data}
+                rows={rows(data)}
+                name={"benchmark-" + data.id}
+              />
+              <a className="btn primary small" href="#audit">
+                Audit this run <ArrowRight />
+              </a>
+            </div>
+          </div>
+          <section className="panel">
             <div className="bar">
               <h2>
                 <ChartColumn />
                 {graphs[graph][1]} · {graphs[graph][2]}
               </h2>
-              <button
-                className="text-btn"
-                disabled={busy || running}
-                onClick={load}
-              >
-                <RefreshCw />
-                Latest
-              </button>
+              <code>{data.id.slice(0, 10)}</code>
             </div>
             <div className="tabs">
               {graphs.map((g, i) => (

@@ -16,6 +16,7 @@ import "./styles/app.css";
 import { useData } from "./hooks/useData";
 import { type Inventory } from "./api/client";
 import { Notice, Spinner } from "./components/Common";
+import { Runs, useRuns } from "./hooks/useRuns";
 import Lab from "./pages/Lab";
 const Matrix = lazy(() => import("./pages/Matrix"));
 const Audit = lazy(() => import("./pages/Audit"));
@@ -85,6 +86,7 @@ function Diagnostics({
   );
 }
 export default function App() {
+  const runs = useRuns();
   const [page, setPage] = useState(location.hash.slice(1) || "lab"),
     [diag, setDiag] = useState(false);
   const health = useData<{ status: string; database: string }>("health"),
@@ -165,16 +167,26 @@ export default function App() {
           {page === "benchmarks" ? (
             <Matrix />
           ) : page === "audit" ? (
-            <Audit />
+            <Audit inventory={inv.data} />
           ) : (
-            <Lab inventory={inv.data} />
+            <Lab
+              inventory={inv.data}
+              onBenchmark={
+                runs.busy
+                  ? undefined
+                  : (xml) => {
+                      runs.change({ text: xml, source: "lab" });
+                      location.hash = "benchmarks";
+                    }
+              }
+            />
           )}
         </Suspense>
       </main>
       <footer className="shell">
         <span>
           <Radio />
-          Test environment · Synthetic data only
+          Public test gateway · De-identified data only
         </span>
         <a
           href="https://github.com/Arhaan-Siddiquee/PQCPay"
@@ -190,4 +202,8 @@ export default function App() {
     </>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(
+  <Runs>
+    <App />
+  </Runs>,
+);

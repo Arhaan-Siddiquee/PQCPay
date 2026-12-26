@@ -29,15 +29,16 @@ type Config struct {
 	TargetTPS   int `json:"targetTps"`
 	SLA         int `json:"sla"`
 	Queue       int `json:"queue"`
+	MaxBytes    int `json:"maxBytes,omitempty"`
 }
 
-func Default() Config { return Config{4, 2, 100, 2000, 2048, 0, 25, 32} }
+func Default() Config { return Config{4, 2, 100, 2000, 2048, 0, 25, 32, 0} }
 func (cfg Config) Validate(public bool) error {
-	if cfg.Workers < 1 || cfg.Workers > 128 || cfg.Concurrency < 1 || cfg.Concurrency > 4096 || cfg.Requests < 1 || cfg.Requests > 250000 || cfg.DurationMS < 1 || cfg.DurationMS > 3600000 || cfg.Payload < 1200 || cfg.Payload > iso.MaxXML || cfg.TargetTPS < 0 || cfg.TargetTPS > 100000 || !slices.Contains([]int{10, 25, 50, 200}, cfg.SLA) || cfg.Queue < 1 || cfg.Queue > 8192 {
+	if cfg.Workers < 1 || cfg.Workers > 128 || cfg.Concurrency < 1 || cfg.Concurrency > 4096 || cfg.Requests < 1 || cfg.Requests > 250000 || cfg.DurationMS < 1 || cfg.DurationMS > 3600000 || cfg.Payload < 1 || cfg.MaxBytes < 0 || cfg.MaxBytes > 1<<30 || cfg.Payload > iso.MaxXML || cfg.TargetTPS < 0 || cfg.TargetTPS > 100000 || !slices.Contains([]int{10, 25, 50, 200}, cfg.SLA) || cfg.Queue < 1 || cfg.Queue > 8192 {
 		return errors.New("invalid benchmark parameters")
 	}
-	if public && (cfg.Requests > 500 || cfg.DurationMS > 2500 || cfg.Workers > 4 || cfg.Concurrency > 64 || cfg.Payload > 16384 || cfg.Queue > 128) {
-		return errors.New("public limit: 500 requests, 2500 ms, 4 workers, 64 concurrent, 16384 bytes, 128 queue")
+	if public && (cfg.Requests > 500 || cfg.DurationMS > 2500 || cfg.Workers > 4 || cfg.Concurrency > 64 || cfg.Queue > 128) {
+		return errors.New("public limit: 500 requests, 2500 ms, 4 workers, 64 concurrent, 128 queue")
 	}
 	return nil
 }
@@ -87,15 +88,18 @@ type Metric struct {
 	AllocBytes  uint64   `json:"allocatedBytes"`
 }
 type Report struct {
-	ID      string    `json:"id"`
-	Started time.Time `json:"started"`
-	Go      string    `json:"go"`
-	OS      string    `json:"os"`
-	CPU     string    `json:"cpu"`
-	Cores   int       `json:"cores"`
-	Procs   int       `json:"procs"`
-	Config  Config    `json:"config"`
-	Metrics []Metric  `json:"metrics"`
+	Source         string    `json:"source"`
+	Format         string    `json:"format"`
+	CanonicalBytes int       `json:"canonicalBytes"`
+	ID             string    `json:"id"`
+	Started        time.Time `json:"started"`
+	Go             string    `json:"go"`
+	OS             string    `json:"os"`
+	CPU            string    `json:"cpu"`
+	Cores          int       `json:"cores"`
+	Procs          int       `json:"procs"`
+	Config         Config    `json:"config"`
+	Metrics        []Metric  `json:"metrics"`
 }
 type sample struct {
 	sign, verify, total float64
@@ -138,7 +142,61 @@ func measure(e *c.Engine, a string, raw string, canonical []byte, queued time.Ti
 	x.total = ms(time.Since(queued))
 	return x
 }
+
+type Workload struct {
+	cfg      Config
+	xml      string
+	document iso.Document
+	source   string
+}
+
+func Prepare(cfg Config, raw, source string, public bool) (*Workload, error) {
+	if source == "" {
+		source = "xml"
+	}
+	if !slices.Contains([]string{"lab", "xml", "file"}, source) {
+		return nil, errors.New("select a payment XML file, pasted XML or a lab message")
+	}
+	if len(raw) == 0 || len(raw) > iso.MaxXML {
+		return nil, errors.New("provide a single ISO 20022 XML document of up to 64 KiB")
+	}
+	cfg.Payload = len(raw)
+	if err := cfg.Validate(public); err != nil {
+		return nil, err
+	}
+	doc, err := iso.Validate(raw)
+	if err != nil {
+		return nil, err
+	}
+	return &Workload{cfg: cfg, xml: raw, document: doc, source: source}, nil
+}
+func (w *Workload) Config() Config { return w.cfg }
+
+// Run is the CLI's explicit size-controlled fixture mode.
 func Run(ctx context.Context, id string, cfg Config) (Report, error) {
+	var r Report
+	if err := cfg.Validate(false); err != nil {
+		return r, err
+	}
+	raw, err := iso.Generate(iso.Default())
+	if err != nil {
+		return r, err
+	}
+	if len(raw) > cfg.Payload {
+		return r, errors.New("payload smaller than fixture")
+	}
+	raw = strings.Replace(raw, "</Document>", strings.Repeat(" ", cfg.Payload-len(raw))+"</Document>", 1)
+	doc, err := iso.Validate(raw)
+	if err != nil {
+		return r, err
+	}
+
+	w := Workload{cfg: cfg, xml: raw, document: doc, source: "generated"}
+	return w.Run(ctx, id)
+}
+
+func (w *Workload) Run(ctx context.Context, id string) (Report, error) {
+	cfg, raw, doc := w.cfg, w.xml, w.document
 	var r Report
 	if err := cfg.Validate(false); err != nil {
 		return r, err
@@ -156,18 +214,9 @@ func Run(ctx context.Context, id string, cfg Config) (Report, error) {
 			}
 		}
 	}
-	raw, err := iso.Generate(iso.Default())
-	if err != nil {
-		return r, err
-	}
-	if len(raw) > cfg.Payload {
-		return r, errors.New("payload smaller than fixture")
-	}
-	raw = strings.Replace(raw, "</Document>", strings.Repeat(" ", cfg.Payload-len(raw))+"</Document>", 1)
-	doc, err := iso.Validate(raw)
-	if err != nil {
-		return r, err
-	}
+	r.Source = w.source
+	r.Format = doc.Format
+	r.CanonicalBytes = len(doc.Canonical)
 	e, err := c.Local()
 	if err != nil {
 		return r, err
@@ -286,7 +335,7 @@ loop:
 func (r Report) CSV() ([]byte, error) {
 	var buf bytes.Buffer
 	w := csv.NewWriter(&buf)
-	cols := strings.Split("run,started,go,os,cpu,cores,procs,workers,concurrency,requests,duration_ms,payload,target_tps,sla_ms,queue,algorithm,success,failed,drops,max_depth,tps,sustainable_tps,window_ms,signature_bytes,public_key_bytes,raw_bytes,signed_bytes,overhead,expansion,allocations,allocated_bytes", ",")
+	cols := strings.Split("run,source,format,canonical_bytes,max_bytes,started,go,os,cpu,cores,procs,workers,concurrency,requests,duration_ms,payload,target_tps,sla_ms,queue,algorithm,success,failed,drops,max_depth,tps,sustainable_tps,window_ms,signature_bytes,public_key_bytes,raw_bytes,signed_bytes,overhead,expansion,allocations,allocated_bytes", ",")
 	for _, op := range []string{"keygen", "sign_seal", "verify_open", "roundtrip"} {
 		for _, k := range []string{"mean", "p50", "p95", "p99", "max"} {
 			cols = append(cols, op+"_"+k+"_ms")
@@ -300,7 +349,7 @@ func (r Report) CSV() ([]byte, error) {
 			sustainable = fmt.Sprint(*m.Sustainable)
 		}
 		var row []string
-		for _, v := range []any{r.ID, r.Started.Format(time.RFC3339Nano), r.Go, r.OS, r.CPU, r.Cores, r.Procs, p.Workers, p.Concurrency, p.Requests, p.DurationMS, p.Payload, p.TargetTPS, p.SLA, p.Queue, m.Algorithm, m.Success, m.Failed, m.Drops, m.Depth, m.TPS, sustainable, m.WindowMS, m.Signature, m.PublicKey, m.Raw, m.Signed, m.Overhead, m.Expansion, m.Allocs, m.AllocBytes} {
+		for _, v := range []any{r.ID, r.Source, r.Format, r.CanonicalBytes, r.Config.MaxBytes, r.Started.Format(time.RFC3339Nano), r.Go, r.OS, r.CPU, r.Cores, r.Procs, p.Workers, p.Concurrency, p.Requests, p.DurationMS, p.Payload, p.TargetTPS, p.SLA, p.Queue, m.Algorithm, m.Success, m.Failed, m.Drops, m.Depth, m.TPS, sustainable, m.WindowMS, m.Signature, m.PublicKey, m.Raw, m.Signed, m.Overhead, m.Expansion, m.Allocs, m.AllocBytes} {
 			row = append(row, fmt.Sprint(v))
 		}
 		for _, s := range []Stats{m.Keygen, m.Sign, m.Verify, m.Latency} {

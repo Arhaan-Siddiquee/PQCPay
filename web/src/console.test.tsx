@@ -1,6 +1,8 @@
 import { it, expect, vi } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import Lab from "./pages/Lab";
+import { Runs } from "./hooks/useRuns";
+import Audit from "./pages/Audit";
 import Matrix from "./pages/Matrix";
 import { Exports } from "./components/Common";
 import { csv } from "./api/client";
@@ -80,26 +82,44 @@ it("submits benchmark parameters and renders only returned rows", async () => {
     drops: 0,
     depth: 1,
   };
-  const fetch = vi
-    .fn()
-    .mockResolvedValueOnce(response(null))
-    .mockResolvedValueOnce(
-      response({
-        id: "test-id",
-        started: "2026-01-01",
-        config: { sla: 25, payload: 2048 },
-        metrics: [metric],
-      }),
-    );
+  const fetch = vi.fn().mockResolvedValueOnce(
+    response({
+      id: "a".repeat(32),
+      format: "pacs.008.001.08",
+      source: "xml",
+      canonicalBytes: 100,
+      started: "2026-01-01",
+      config: { sla: 25, payload: 2048 },
+      metrics: [metric],
+    }),
+  );
   vi.stubGlobal("fetch", fetch);
-  render(<Matrix />);
-  await screen.findByText(/No completed run/);
+  render(
+    <Runs>
+      <Matrix />
+    </Runs>,
+  );
+  const xml = "<Document>é</Document>";
+  expect(fetch).not.toHaveBeenCalled();
+  expect(button("Run benchmark")).toBeDisabled();
+  fireEvent.change(screen.getByLabelText("Payment XML"), {
+    target: { value: xml },
+  });
   fireEvent.change(screen.getByLabelText("Workers"), {
     target: { value: "3" },
   });
   fireEvent.click(button("Run benchmark"));
   await screen.findByText("Test algorithm");
-  expect(JSON.parse(fetch.mock.calls[1][1].body).workers).toBe(3);
+  expect(JSON.parse(fetch.mock.calls[0][1].body)).toMatchObject({
+    workers: 3,
+    xml,
+    source: "xml",
+  });
+  expect(sessionStorage.getItem("pqcpay.runs.v1")).not.toContain("Document");
+  expect(screen.getByRole("link", { name: "Audit this run" })).toHaveAttribute(
+    "href",
+    "#audit",
+  );
   expect(button("CSV")).toBeEnabled();
 });
 it("exports CSV and JSON with stable quoting and file names", async () => {
@@ -119,4 +139,43 @@ it("exports CSV and JSON with stable quoting and file names", async () => {
   await waitFor(() => expect(files).toEqual(["audit.csv", "audit.json"]));
   expect(csv(rows)).toContain('"A""B","2"');
   expect(create.mock.calls[1][0].type).toBe("application/json");
+});
+
+it("shows an empty audit without fetching global or illustrative results", () => {
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  render(
+    <Runs>
+      <Audit inventory={inventory} />
+    </Runs>,
+  );
+  expect(screen.getByText("No run selected in this tab")).toBeVisible();
+  expect(screen.getByText("Gateway key inventory")).toBeVisible();
+  expect(fetch).not.toHaveBeenCalled();
+});
+it("loads the audit for the selected ID and refuses mismatched results", async () => {
+  const id = "a".repeat(32),
+    entry = {
+      id,
+      started: "2026-01-01",
+      source: "file",
+      format: "pain.001.001.09",
+    };
+  sessionStorage.setItem("pqcpay.runs.v1", JSON.stringify([entry]));
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(
+      response({ ...entry, config: { payload: 1100 }, metrics: [] }),
+    )
+    .mockResolvedValueOnce(response({ run: "b".repeat(32), checks: [] }));
+  vi.stubGlobal("fetch", fetch);
+  render(
+    <Runs>
+      <Audit inventory={inventory} />
+    </Runs>,
+  );
+  expect(await screen.findByRole("alert")).toHaveTextContent("did not match");
+  expect(fetch.mock.calls[0][0]).toContain("/benchmark/results?run=" + id);
+  expect(fetch.mock.calls[1][0]).toContain("/cbom?run=" + id);
+  expect(screen.queryByText("Measured checks")).toBeNull();
 });

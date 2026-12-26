@@ -61,6 +61,8 @@ func execute(ctx context.Context, args []string) error {
 		csvPath := f.String("csv", "", "CSV output path")
 		if cmd == "bench" {
 			p := bench.Default()
+			xmlPath := f.String("xml", "", "path to an ISO 20022 XML message")
+			f.IntVar(&p.MaxBytes, "max-bytes", 0, "optional output byte limit")
 			f.IntVar(&p.Concurrency, "concurrency", p.Concurrency, "maximum in-flight jobs")
 			f.IntVar(&p.Workers, "workers", p.Workers, "worker count")
 			f.IntVar(&p.Requests, "requests", p.Requests, "attempts per algorithm")
@@ -72,36 +74,63 @@ func execute(ctx context.Context, args []string) error {
 			if err := f.Parse(args); err != nil {
 				return err
 			}
-			r, err := bench.Run(ctx, c.ID(), p)
+			var r bench.Report
+			var err error
+			sized := false
+			f.Visit(func(opt *flag.Flag) {
+				if opt.Name == "payload" {
+					sized = true
+				}
+			})
+			if (*xmlPath != "") == sized {
+				return errors.New("choose -xml for a message or -payload for a generated fixture")
+			}
+			if *xmlPath != "" {
+				raw, e := os.ReadFile(*xmlPath)
+				if e != nil {
+					return e
+				}
+				work, e := bench.Prepare(p, string(raw), "file", false)
+				if e != nil {
+					return e
+				}
+				r, err = work.Run(ctx, c.ID())
+			} else {
+				r, err = bench.Run(ctx, c.ID(), p)
+			}
 			if err != nil {
 				return err
 			}
 			return export(r, *csvPath)
 		}
-		path := f.String("rails", "configs/rails.json", "YAML or JSON inventory")
+		path := f.String("rails", "", "optional YAML or JSON inventory")
 		report := f.String("report", "", "JSON benchmark report")
 		if err := f.Parse(args); err != nil {
 			return err
 		}
-		b, err := os.ReadFile(*path)
-		if err != nil {
-			return err
-		}
-		rails, err := cbom.Parse(b)
-		if err != nil {
-			return err
-		}
-		var r *bench.Report
-		if *report != "" {
-			b, err = os.ReadFile(*report)
+		var rails []cbom.Rail
+		if *path != "" {
+			b, err := os.ReadFile(*path)
 			if err != nil {
 				return err
 			}
-			if err = json.Unmarshal(b, &r); err != nil {
+			rails, err = cbom.Parse(b)
+			if err != nil {
 				return err
 			}
 		}
-		return export(cbom.Compare(rails, r), *csvPath)
+		if *report == "" {
+			return errors.New("provide -report from a completed benchmark")
+		}
+		var r bench.Report
+		b, err := os.ReadFile(*report)
+		if err != nil {
+			return err
+		}
+		if err = json.Unmarshal(b, &r); err != nil || r.ID == "" || len(r.Metrics) == 0 {
+			return errors.New("invalid benchmark report")
+		}
+		return export(cbom.Compare(rails, &r), *csvPath)
 	case "serve", "migrate":
 		prod := os.Getenv("APP_ENV") == "production" || os.Getenv("RENDER") == "true"
 		db, err := storage.Open(ctx, os.Getenv("DATABASE_URL"), prod)

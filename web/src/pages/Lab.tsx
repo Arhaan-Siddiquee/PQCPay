@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+  ChartColumn,
   ArrowRight,
   Braces,
   Check,
@@ -94,7 +95,13 @@ function XML({ value }: { value: string }) {
     </pre>
   );
 }
-export default function Lab({ inventory }: { inventory?: Inventory }) {
+export default function Lab({
+  inventory,
+  onBenchmark,
+}: {
+  inventory?: Inventory;
+  onBenchmark?: (xml: string) => void;
+}) {
   const [form, setForm] = useState(initial),
     [xml, setXml] = useState(""),
     [algo, setAlgo] = useState(dual);
@@ -207,7 +214,7 @@ export default function Lab({ inventory }: { inventory?: Inventory }) {
     <>
       <Heading
         title="Payment lab"
-        detail="Generate, sign and verify an ISO 20022 credit transfer. Use synthetic data only."
+        detail="Generate, sign and verify an ISO 20022 credit transfer. Use test identities and accounts."
       >
         <div className="steps">
           {[
@@ -385,6 +392,18 @@ export default function Lab({ inventory }: { inventory?: Inventory }) {
                 {kem ? "Decrypt" : "Verify"}
               </button>
             </div>
+            {onBenchmark && (
+              <button
+                className="text-btn transfer"
+                type="button"
+                disabled={!xml || active}
+                onClick={() => onBenchmark(xml)}
+              >
+                <ChartColumn />
+                Benchmark this XML
+                <ArrowRight />
+              </button>
+            )}
           </div>
         </form>
         <div className="workspace">

@@ -35,15 +35,23 @@ func TestPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	rails, err := d.Rails(ctx)
-	if err != nil || len(rails) != 5 {
+	if err != nil || len(rails) != 0 {
 		t.Fatal(err)
 	}
 	cfg := bench.Default()
 	cfg.Requests = 4
-	if err = d.Begin(ctx, id, id, cfg); err != nil {
+	raw, err := iso.Generate(iso.Default())
+	if err != nil {
 		t.Fatal(err)
 	}
-	r, err := bench.Run(ctx, id, cfg)
+	work, err := bench.Prepare(cfg, raw, "xml", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = d.Begin(ctx, id, id, work.Config()); err != nil {
+		t.Fatal(err)
+	}
+	r, err := work.Run(ctx, id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,6 +61,13 @@ func TestPostgres(t *testing.T) {
 	saved, err := d.Latest(ctx)
 	if err != nil || saved == nil || saved.ID != id || len(saved.Metrics) != 9 {
 		t.Fatal(err)
+	}
+	byID, e := d.ByID(ctx, id)
+	if e != nil || byID == nil || byID.ID != id {
+		t.Fatal("lookup by ID", e)
+	}
+	if unknown, e := d.ByID(ctx, c.ID()); e != nil || unknown != nil {
+		t.Fatal("unknown run leaked latest")
 	}
 	if err = d.Maintain(ctx); err != nil {
 		t.Fatal(err)
