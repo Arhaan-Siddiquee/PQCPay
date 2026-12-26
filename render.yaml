@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: pqcpay-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    region: singapore
+    plan: free
+    branch: main
+    healthCheckPath: /api/v1/health
+    autoDeployTrigger: commit
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: KEY_BUNDLE
+        sync: false
+      - key: WEB_ORIGIN
+        sync: false

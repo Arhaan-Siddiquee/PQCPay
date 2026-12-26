@@ -1,0 +1,10 @@
+.git
+.github
+.env*
+*.secret
+*.pem
+*.key
+bin/
+web/
+*.log
+.vercel

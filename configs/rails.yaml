@@ -1,0 +1,35 @@
+- name: "TARGET2-RTGS"
+  current: "RSA-2048/PSS"
+  targetTps: 300
+  maxBytes: 16384
+  sla: 50
+  profile: "High-value settlement"
+  illustrative: true
+- name: "SWIFT-CBPR+"
+  current: "RSA-2048/PSS"
+  targetTps: 500
+  maxBytes: 10000
+  sla: 200
+  profile: "Cross-border credit transfer"
+  illustrative: true
+- name: "FedNow-Instant"
+  current: "ECDSA-P256"
+  targetTps: 1500
+  maxBytes: 8192
+  sla: 25
+  profile: "Instant retail payments"
+  illustrative: true
+- name: "SEPA-SCT-Inst"
+  current: "Ed25519"
+  targetTps: 2000
+  maxBytes: 12288
+  sla: 10
+  profile: "Instant credit transfer"
+  illustrative: true
+- name: "Legacy-HSM-Auth"
+  current: "RSA-2048/PSS"
+  targetTps: 100
+  maxBytes: 4096
+  sla: 25
+  profile: "Size-constrained signing appliance"
+  illustrative: true

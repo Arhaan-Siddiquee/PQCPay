@@ -1,0 +1,21 @@
+syntax = "proto3";
+package pqcpay.v1;
+option go_package="github.com/Arhaan-Siddiquee/PQCPay/proto;pb";
+service Payment {
+ rpc Sign(SignRequest) returns (SignResponse);
+ rpc Verify(VerifyRequest) returns (VerifyResponse);
+}
+message SignRequest { string xml = 1; string algorithm = 2; string idempotency_key = 3; }
+message Proof {
+ string algorithm = 1;
+ string canonicalization = 2;
+ repeated string key_ids = 3;
+ repeated string oids = 4;
+ string timestamp = 5;
+ string nonce = 6;
+ string sha256 = 7;
+ repeated bytes signatures = 8;
+}
+message SignResponse { Proof proof = 1; string signed_xml = 2; }
+message VerifyRequest { string xml = 1; string algorithm = 2; Proof proof = 3; }
+message VerifyResponse { bool valid = 1; }
